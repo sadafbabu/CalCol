@@ -8,7 +8,7 @@ use crate::components::programmer::ProgrammerView;
 use crate::pwa::{can_install, is_ios, is_online, is_standalone, trigger_install, vibrate_tap};
 use crate::storage::{load_history, save_history, HistoryEntry};
 
-pub const APP_VERSION: &str = "v0.1.0-alpha.1";
+pub const APP_VERSION: &str = "v0.1.0-alpha.2";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ActiveMode {
@@ -40,7 +40,6 @@ pub fn app() -> Html {
     let install_ready = use_state(can_install);
     let install_modal_open = use_state(|| false);
 
-    // Listen to browser online/offline & PWA install lifecycle events
     {
         let online = online.clone();
         let install_ready = install_ready.clone();
@@ -158,7 +157,7 @@ pub fn app() -> Html {
                             type="button"
                             class="history-row"
                             onclick={Callback::from(move |_| cb.emit(res_copy.clone()))}
-                            title="Tap to use result"
+                            title="Tap to load result"
                         >
                             <div class="history-expr-row">
                                 <span class="history-expr">{ expr_copy }</span>
@@ -176,19 +175,18 @@ pub fn app() -> Html {
 
     html! {
         <div class="app-root">
-            // Top Bar (3-Zone Contract: Brand — Desktop Mode Nav — Primary Install Action)
             <header class="top-bar">
                 <div class="brand-cluster">
                     <span class="brand-mark" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                            <rect x="2" y="2" width="20" height="20" rx="5" stroke="#FF9F0A" stroke-width="2" />
-                            <path d="M7.5 9.5H11.5M9.5 7.5V11.5" stroke="#F5F5F7" stroke-width="1.8" stroke-linecap="round"/>
-                            <path d="M13.5 15.5H17.5M13.5 13H17.5" stroke="#FF9F0A" stroke-width="1.8" stroke-linecap="round"/>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                            <rect x="2" y="2" width="20" height="20" rx="5" stroke="#D4D4DC" stroke-width="1.8" />
+                            <path d="M7.5 9.5H11.5M9.5 7.5V11.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+                            <path d="M13.5 15.5H17.5M13.5 13H17.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
                         </svg>
                     </span>
                     <div class="brand-text">
                         <span class="brand-name">{ "CalCol" }</span>
-                        <span class="brand-meta">{ format!("Rust WASM · {APP_VERSION}") }</span>
+                        <span class="brand-meta">{ format!("CW · {APP_VERSION}") }</span>
                     </div>
                 </div>
 
@@ -220,7 +218,7 @@ pub fn app() -> Html {
                             })
                         }
                     >
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="9"/>
                             <polyline points="12 7 12 12 15.5 14"/>
                         </svg>
@@ -232,7 +230,7 @@ pub fn app() -> Html {
                             class="install-cta"
                             onclick={on_install_click}
                         >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 3v12"/>
                                 <path d="m7 10 5 5 5-5"/>
                                 <path d="M5 20h14"/>
@@ -245,11 +243,10 @@ pub fn app() -> Html {
 
             if !*online {
                 <div class="offline-banner" role="status">
-                    { "Offline mode active — CalCol WebAssembly runs locally on your device." }
+                    { "Offline · Running locally in WebAssembly" }
                 </div>
             }
 
-            // Main Responsive Workspace (Mobile Single-Column / Desktop 2-Column)
             <main class="workspace">
                 <div class="primary-column">
                     { match *mode {
@@ -266,7 +263,6 @@ pub fn app() -> Html {
                     } }
                 </div>
 
-                // Desktop Persistent Side Panel (History + Alpha Info)
                 <aside class="desktop-sidebar" aria-label="History and Quick Reference">
                     <div class="sidebar-card">
                         <div class="sidebar-head">
@@ -277,24 +273,25 @@ pub fn app() -> Html {
                                 </button>
                             }
                         </div>
-                        { render_history_items(&history) }
+                        <div class="sidebar-scroll">
+                            { render_history_items(&history) }
+                        </div>
                     </div>
 
                     <div class="sidebar-card sidebar-footer">
-                        <div class="sidebar-meta-line">{ format!("CalCol {APP_VERSION} · Alpha Release") }</div>
-                        <div class="sidebar-meta-sub">{ "Pure Rust frontend compiled to WebAssembly · Offline PWA" }</div>
+                        <div class="sidebar-meta-line">{ format!("CalCol {APP_VERSION} · ClassWiz Edition") }</div>
+                        <div class="sidebar-meta-sub">{ "Rust WebAssembly · Natural Textbook LaTeX · Offline PWA" }</div>
                     </div>
                 </aside>
             </main>
 
-            // Mobile Fixed Bottom Tab Bar (Thumb-Zone Navigation)
             <nav class="bottom-tab-bar" aria-label="Primary navigation">
                 <button
                     type="button"
                     class={classes!("tab-item", (*mode == ActiveMode::Calc).then_some("is-active"))}
                     onclick={switch_mode(ActiveMode::Calc)}
                 >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="4" y="2" width="16" height="20" rx="3"/>
                         <line x1="8" y1="6" x2="16" y2="6"/>
                         <line x1="8" y1="11" x2="8.01" y2="11"/>
@@ -312,7 +309,7 @@ pub fn app() -> Html {
                     class={classes!("tab-item", (*mode == ActiveMode::Units).then_some("is-active"))}
                     onclick={switch_mode(ActiveMode::Units)}
                 >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21 6H3"/>
                         <path d="M10 12H3"/>
                         <path d="M10 18H3"/>
@@ -327,7 +324,7 @@ pub fn app() -> Html {
                     class={classes!("tab-item", (*mode == ActiveMode::Prog).then_some("is-active"))}
                     onclick={switch_mode(ActiveMode::Prog)}
                 >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="16 18 22 12 16 6"/>
                         <polyline points="8 6 2 12 8 18"/>
                     </svg>
@@ -339,7 +336,7 @@ pub fn app() -> Html {
                     class={classes!("tab-item", (*mode == ActiveMode::Finance).then_some("is-active"))}
                     onclick={switch_mode(ActiveMode::Finance)}
                 >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="12" y1="2" x2="12" y2="22"/>
                         <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                     </svg>
@@ -347,7 +344,6 @@ pub fn app() -> Html {
                 </button>
             </nav>
 
-            // Mobile History Bottom Sheet
             if *history_open {
                 <div
                     class="sheet-backdrop"
@@ -391,7 +387,6 @@ pub fn app() -> Html {
                 </div>
             }
 
-            // Mobile Install Guide Modal (iOS Safari + Manual Fallback)
             if *install_modal_open {
                 <div
                     class="sheet-backdrop"

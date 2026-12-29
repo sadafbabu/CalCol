@@ -1,4 +1,4 @@
-const CACHE_NAME = "calcol-v0.1.0-alpha.1";
+const CACHE_NAME = "calcol-v0.1.0-alpha.2";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -9,6 +9,12 @@ const PRECACHE_URLS = [
   "./icons/pwa-maskable-512x512.png",
   "./icons/apple-touch-icon.png",
 ];
+
+const CACHEABLE_EXTERNAL_HOSTS = new Set([
+  "cdn.jsdelivr.net",
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -39,10 +45,11 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  const isSameOrigin = url.origin === self.location.origin;
+  const isCacheableExternal = CACHEABLE_EXTERNAL_HOSTS.has(url.hostname);
+  if (!isSameOrigin && !isCacheableExternal) return;
 
-  // Network-first for HTML navigations so new alpha releases propagate smoothly
-  if (request.mode === "navigate") {
+  if (isSameOrigin && request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -55,12 +62,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first with background refresh for WASM, JS, CSS, and icon assets
+  // Cache-first for WASM, JS, CSS, icons, and KaTeX/font assets for full offline LaTeX rendering
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response && response.ok) {
+        if (response && (response.ok || response.type === "opaque")) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }

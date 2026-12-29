@@ -1,0 +1,42 @@
+[package]
+name = "calcol"
+version = "0.1.0-alpha.1"
+edition = "2021"
+description = "CalCol — Black-themed mobile-first scientific calculator, unit converter, programmer & finance toolkit compiled from Rust to WebAssembly."
+license = "MIT"
+repository = "https://github.com/sadafbabu/CalCol"
+homepage = "https://sadafbabu.github.io/CalCol/"
+keywords = ["calculator", "wasm", "rust", "yew", "pwa"]
+categories = ["wasm", "web-programming"]
+
+[dependencies]
+yew = { version = "0.21", features = ["csr"] }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+gloo-storage = "0.3"
+gloo-events = "0.2"
+gloo-timers = "0.3"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+  "Window",
+  "Document",
+  "Element",
+  "HtmlElement",
+  "HtmlInputElement",
+  "HtmlSelectElement",
+  "KeyboardEvent",
+  "Navigator",
+  "Clipboard",
+  "Event",
+  "EventTarget",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

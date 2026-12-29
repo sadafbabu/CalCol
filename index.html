@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>CalCol — Rust WebAssembly Calculator</title>
+    <meta
+      name="description"
+      content="CalCol is a black-themed, mobile-first scientific calculator, unit converter, programmer, and finance toolkit compiled from Rust to WebAssembly and installable offline."
+    />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="CalCol" />
+
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link data-trunk rel="css" href="styles/main.css" />
+    <link data-trunk rel="copy-file" href="public/manifest.webmanifest" />
+    <link data-trunk rel="copy-file" href="public/sw.js" />
+    <link data-trunk rel="copy-dir" href="public/icons" />
+    <link data-trunk rel="rust" data-wasm-opt="0" />
+
+    <script>
+      (function () {
+        var deferredPrompt = null;
+
+        window.__calcolIsStandalone = function () {
+          return (
+            window.matchMedia("(display-mode: standalone)").matches ||
+            window.navigator.standalone === true
+          );
+        };
+
+        window.__calcolIsIos = function () {
+          var ua = window.navigator.userAgent || "";
+          return (
+            /iPad|iPhone|iPod/.test(ua) ||
+            (window.navigator.platform === "MacIntel" &&
+              window.navigator.maxTouchPoints > 1)
+          );
+        };
+
+        window.__calcolCanInstall = function () {
+          return deferredPrompt !== null;
+        };
+
+        window.__calcolTriggerInstall = function () {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.finally(function () {
+            deferredPrompt = null;
+          });
+        };
+
+        window.__calcolVibrate = function (ms) {
+          try {
+            if (window.navigator && typeof window.navigator.vibrate === "function") {
+              window.navigator.vibrate(ms);
+            }
+          } catch (_) {}
+        };
+
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          deferredPrompt = e;
+          window.dispatchEvent(new CustomEvent("calcol:install-ready"));
+        });
+
+        window.addEventListener("appinstalled", function () {
+          deferredPrompt = null;
+          window.dispatchEvent(new CustomEvent("calcol:installed"));
+        });
+
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", function () {
+            navigator.serviceWorker.register("./sw.js").catch(function () {});
+          });
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

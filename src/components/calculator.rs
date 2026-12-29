@@ -257,7 +257,7 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
         let clear_all = clear_all.clone();
         let backspace = backspace.clone();
         let evaluate_now = evaluate_now.clone();
-        use_effect_with((), move |_| {
+        use_effect(move || {
             let window = web_sys::window().expect("window available");
             let listener = EventListener::new(&window, "keydown", move |event| {
                 if let Some(kb) = event.dyn_ref::<web_sys::KeyboardEvent>() {
@@ -267,7 +267,12 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
                     if let Some(target) = kb.target() {
                         if let Some(el) = target.dyn_ref::<web_sys::Element>() {
                             let tag = el.tag_name();
-                            if tag == "INPUT" || tag == "TEXTAREA" || tag == "SELECT" {
+                            if tag == "INPUT"
+                                || tag == "TEXTAREA"
+                                || tag == "SELECT"
+                                || el.closest("[role=dialog]").ok().flatten().is_some()
+                                || (tag == "BUTTON" && kb.key() == "Enter")
+                            {
                                 return;
                             }
                         }
@@ -458,6 +463,7 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
             <button
                 type="button"
                 class={classes!("cw-sci", is_shifted.then_some("is-shift-active"))}
+                aria-label={if is_shifted { sec_label } else { pri_label }}
                 onclick={Callback::from(move |_| {
                     if is_shifted {
                         cb.emit((sec_tok, sec_op));
@@ -509,7 +515,7 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
                         <span class="lcd-flag">{ "MATH" }</span>
                         if mem_active {
                             <span class="lcd-sep">{ "·" }</span>
-                            <span class="lcd-flag">{ format!("M={}", format_number(*memory)) }</span>
+                            <span class="lcd-flag lcd-memory" title={format!("Memory: {}", format_number(*memory))}>{ "M" }</span>
                         }
                         if has_exact {
                             <span class="lcd-sep">{ "·" }</span>
@@ -575,7 +581,8 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
 
                 <button
                     type="button"
-                    class={classes!("cw-sci", (has_exact && !*exact_mode).then_some("is-shift-active"))}
+                    class={classes!("cw-sci", is_shifted.then_some("is-shift-active"))}
+                    aria-label={if is_shifted { "Switch angle mode" } else { "Switch exact or decimal result" }}
                     onclick={
                         let tog_ex = on_toggle_exact.clone();
                         let tog_ang = on_toggle_angle.clone();
@@ -677,7 +684,7 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
                 </button>
                 <button
                     type="button"
-                    class="cw-key cw-key--ctrl"
+                    class="cw-key cw-key--ctrl cw-key--clear"
                     aria-label="All clear"
                     onclick={Callback::from(move |_| clear_all.emit(()))}
                 >

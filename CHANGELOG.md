@@ -4,6 +4,20 @@ All notable changes to **CalCol** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0-alpha.3] - 2026-12-29
+
+### Changed
+- Minimal top bar with History and a dedicated app-update/reload icon. Calculator modes share one bottom navigation on all screen sizes; installation remains available from the History drawer when not standalone.
+- Refined monochrome calculator key hierarchy, readable secondary labels, and keyboard focus. The compact portrait layout remains full-viewport; short landscape or zoomed views can scroll without clipping controls.
+- Manual reload checks for a new service worker, activates a waiting release and reloads after controller change. Offline or failed update checks leave the active app open; calculation history and memory are not cleared.
+
+### Fixed
+- Precache the actual Trunk-generated CSS, JS and WASM at service-worker installation; select a consistent release shell, scope caching to CalCol, and avoid deleting unrelated applications' caches.
+- History/install dialogs return keyboard focus and support Escape and Tab containment. Physical keyboard uses current calculator state rather than mount-time callbacks.
+
+### Tests
+- Added Node-based regression tests for offline shell installation, app updates, failures and cache isolation.
+
 ## [0.1.0-alpha.2] - 2026-12-28
 
 ### Added

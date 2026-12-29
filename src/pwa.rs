@@ -14,6 +14,12 @@ extern "C" {
     #[wasm_bindgen(js_namespace = window, js_name = __calcolTriggerInstall)]
     fn js_trigger_install();
 
+    #[wasm_bindgen(js_namespace = window, js_name = __calcolRequestUpdate)]
+    fn js_request_update();
+
+    #[wasm_bindgen(js_namespace = window, js_name = __calcolUpdateStatus)]
+    fn js_update_status() -> String;
+
     #[wasm_bindgen(js_namespace = window, js_name = __calcolVibrate)]
     fn js_vibrate(ms: u32);
 
@@ -56,4 +62,12 @@ pub fn copy_to_clipboard(text: &str) {
         let clipboard = window.navigator().clipboard();
         let _ = clipboard.write_text(text);
     }
+}
+
+pub fn request_update() {
+    js_request_update();
+}
+
+pub fn update_status() -> String {
+    js_update_status()
 }

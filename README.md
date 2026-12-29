@@ -2,7 +2,7 @@
 
 **CalCol** is a monochrome **black · grey · white**, **Casio ClassWiz CW-inspired** scientific calculator and utility suite built with a **Rust frontend compiled to WebAssembly (WASM)**, featuring **live Natural Textbook LaTeX rendering**, exact fraction/surd solving (`S⇔D`), a **zero-scroll `100dvh` mobile-first layout**, and full **offline PWA installability**.
 
-> **Release Channel:** Alpha (`v0.1.0-alpha.2`)
+> **Release Channel:** Alpha (`v0.1.0-alpha.3`)
 > **Live Web App & Mobile Install:** https://sadafbabu.github.io/CalCol/
 
 ---
@@ -15,7 +15,7 @@
   - One-tap **TeX** button to copy real LaTeX output.
 - **Zero-Scroll Casio CW Hardware Ergonomics**
   - 6×3 dual-legend `SHIFT` scientific deck (`a/b`, `√□`, `x²`, `x□`, `S⇔D`, `sin/cos/tan`, `ln/log`, `π`, `e`, `n!`, `M+/M−/MR/MC`) + 5×4 lower keypad (`7–9 DEL AC`, `× ÷ + −`, `×10ˣ Ans EXE`).
-  - Engineered to fit 100% inside a single mobile viewport (`100dvh`) with zero vertical scrolling.
+  - Compact portrait layouts fit the viewport; short, zoomed or landscape layouts permit safe scrolling instead of clipping keys.
 - **Complete Utility Suite**
   - **Units**: 7 measurement categories with instant swap & all-equivalents breakdown.
   - **Programmer**: Synchronized `HEX / DEC / OCT / BIN` across 8/16/32/64-bit widths, bitwise ops, and interactive bit toggles.
@@ -28,16 +28,21 @@
 ## Install on Mobile (Directly from Website)
 
 1. Open **https://sadafbabu.github.io/CalCol/** in your mobile browser.
-2. **Android (Chrome / Edge / Brave):** Tap **Install** in the top bar (or browser menu `⋮ → Install app`).
-3. **iOS (Safari):** Tap **Install** for the guide, or Safari **Share → Add to Home Screen → Add**.
+2. **Android (Chrome / Edge / Brave):** Open **History → Install app** (or browser menu `⋮ → Install app`).
+3. **iOS (Safari):** Open **History → Install app** for the guide, or Safari **Share → Add to Home Screen → Add**.
 
 ---
+
+## App updates
+
+Use the circular update icon beside History to check for a new installed PWA release and reload. If offline or a check fails, CalCol keeps the current version open. History and memory are kept; the active view may reset after a deliberate reload. The app shell is precached as a versioned bundle; network-hosted fonts and KaTeX assets are best-effort with a plain-text fallback.
 
 ## Local Development (Rust + Trunk)
 
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo test
+node --test tests/pwa.test.mjs
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 trunk serve

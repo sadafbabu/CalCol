@@ -1,75 +1,48 @@
 # CalCol
 
-**CalCol** is a pure-black, mobile-first scientific calculator and utility suite built with a **Rust frontend compiled to WebAssembly (WASM)** and packaged as an **offline-first Progressive Web App (PWA)** installable directly from the browser on Android, iOS, and desktop.
+**CalCol** is a monochrome **black · grey · white**, **Casio ClassWiz CW-inspired** scientific calculator and utility suite built with a **Rust frontend compiled to WebAssembly (WASM)**, featuring **live Natural Textbook LaTeX rendering**, exact fraction/surd solving (`S⇔D`), a **zero-scroll `100dvh` mobile-first layout**, and full **offline PWA installability**.
 
-> **Release Channel:** Alpha (`v0.1.0-alpha.1`)
+> **Release Channel:** Alpha (`v0.1.0-alpha.2`)
 > **Live Web App & Mobile Install:** https://sadafbabu.github.io/CalCol/
 
 ---
 
 ## Features
 
-- **Scientific & Standard Calculator (Pure Rust Engine)**
-  - Full recursive-descent expression parser supporting operator precedence, parentheses, implicit multiplication (`2π`, `3(4+5)`, `2sin(30)`), unary signs, powers (`xʸ`), percentages (`%`), and factorials (`n!`).
-  - Trigonometric (`sin`, `cos`, `tan`, inverse `sin⁻¹/cos⁻¹/tan⁻¹`) with **DEG / RAD** switching, logarithms (`ln`, `log`, `log₂`), roots (`√`, `∛`), constants (`π`, `e`, `τ`), and `Ans`.
-  - Floating-point drift cleanup (`0.1 + 0.2 = 0.3`, `sin(30°) = 0.5`).
-  - Memory register (`MC`, `MR`, `M+`, `M−`), persistent offline calculation history, tap-to-copy readout, optional tactile haptics, and full physical keyboard shortcuts.
-- **Unit Converter**
-  - Instant bidirectional conversion across **7 categories**: Length, Mass, Temperature, Data Storage (decimal & binary), Speed, Time, and Area, plus an all-equivalents breakdown.
-- **Programmer & Bitwise Calculator**
-  - Live synchronized **HEX / DEC / OCT / BIN** display across selectable `BYTE (8)`, `WORD (16)`, `DWORD (32)`, and `QWORD (64)` widths.
-  - Bitwise operators (`AND`, `OR`, `XOR`, `NOT`, `<<`, `>>`) and an interactive **Bit Toggle Matrix**.
-- **Finance Toolkit**
-  - **Loan / EMI**, **Discount & Tax**, and **Tip & Bill Split** calculators.
-- **Mobile-First Black Theme & Offline PWA**
-  - Pure `#000000` AMOLED black interface designed for thumb-zone mobile ergonomics, safe-area insets, and responsive desktop expansion.
-  - Offline Service Worker caching the compiled `.wasm` binary, assets, and manifest so it launches without internet access.
+- **Casio ClassWiz CW Natural Textbook Display (LaTeX + Exact `S⇔D`)**
+  - Pure Rust AST-to-LaTeX renderer (`src/engine/latex.rs`) displaying stacked fractions, radicals, exponents, functions, scientific notation, and live `\square` input boxes via KaTeX (cached offline).
+  - Exact symbolic output for rational fractions (`\frac{1}{3}`), `\pi` multiples (`\frac{\pi}{4}`), and surds (`\sin(45^\circ) = \frac{\sqrt{2}}{2}`, `\cos(30^\circ) = \frac{\sqrt{3}}{2}`) with instant **`S⇔D`** exact/decimal switching.
+  - One-tap **TeX** button to copy real LaTeX output.
+- **Zero-Scroll Casio CW Hardware Ergonomics**
+  - 6×3 dual-legend `SHIFT` scientific deck (`a/b`, `√□`, `x²`, `x□`, `S⇔D`, `sin/cos/tan`, `ln/log`, `π`, `e`, `n!`, `M+/M−/MR/MC`) + 5×4 lower keypad (`7–9 DEL AC`, `× ÷ + −`, `×10ˣ Ans EXE`).
+  - Engineered to fit 100% inside a single mobile viewport (`100dvh`) with zero vertical scrolling.
+- **Complete Utility Suite**
+  - **Units**: 7 measurement categories with instant swap & all-equivalents breakdown.
+  - **Programmer**: Synchronized `HEX / DEC / OCT / BIN` across 8/16/32/64-bit widths, bitwise ops, and interactive bit toggles.
+  - **Finance**: Loan/EMI, Discount & Tax, and Tip & Bill Split calculators.
+- **Monochrome Black · Grey · White Offline PWA**
+  - Pure `#000000` black chassis, matte grey keys, crisp white `EXE` & active controls, and offline Service Worker caching `.wasm`, icons, and KaTeX assets.
 
 ---
 
 ## Install on Mobile (Directly from Website)
 
 1. Open **https://sadafbabu.github.io/CalCol/** in your mobile browser.
-2. **Android (Chrome / Edge / Brave):** Tap the **Install** button in the top bar (or browser menu `⋮ → Install app`).
-3. **iOS (Safari):** Tap **Install** for the quick guide, or tap Safari's **Share** button → **Add to Home Screen** → **Add**.
+2. **Android (Chrome / Edge / Brave):** Tap **Install** in the top bar (or browser menu `⋮ → Install app`).
+3. **iOS (Safari):** Tap **Install** for the guide, or Safari **Share → Add to Home Screen → Add**.
 
 ---
 
 ## Local Development (Rust + Trunk)
 
-### Prerequisites
-- Rust toolchain (`rustup`) with `wasm32-unknown-unknown` target
-- [Trunk](https://trunkrs.dev/) (`cargo install trunk` or prebuilt release binary)
-
-### Commands
-
 ```bash
-# Add WebAssembly target
 rustup target add wasm32-unknown-unknown
-
-# Run Rust engine unit tests
 cargo test
-
-# Lint & formatting checks
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
-
-# Run local development server
 trunk serve
-
-# Build optimized production WASM bundle
 trunk build --release
 ```
-
----
-
-## Release & Branching Policy
-
-- `main` — Tagged alpha/beta/stable releases (deployed to GitHub Pages).
-- `main-preview` — Integration & QA staging branch for incoming pull requests.
-- `feat/*`, `fix/*` — Short-lived topic branches merged via pull requests.
-
-See [CHANGELOG.md](./CHANGELOG.md) for detailed release history.
 
 ## License
 

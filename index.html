@@ -42,6 +42,8 @@
     <link data-trunk rel="css" href="styles/main.css" />
     <link data-trunk rel="copy-file" href="public/manifest.webmanifest" />
     <link data-trunk rel="copy-file" href="public/sw.js" />
+    <link data-trunk rel="copy-file" href="public/pwa-update.js" />
+    <script src="./pwa-update.js" defer></script>
     <link data-trunk rel="copy-dir" href="public/icons" />
     <link data-trunk rel="rust" data-wasm-opt="0" />
 
@@ -120,11 +122,7 @@
           window.dispatchEvent(new CustomEvent("calcol:installed"));
         });
 
-        if ("serviceWorker" in navigator) {
-          window.addEventListener("load", function () {
-            navigator.serviceWorker.register("./sw.js").catch(function () {});
-          });
-        }
+
       })();
     </script>
   </head>

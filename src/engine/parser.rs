@@ -1,4 +1,6 @@
-use std::f64::consts::{E, PI, TAU};
+use std::f64::consts::{E, FRAC_PI_2, PI, TAU};
+
+pub const MAX_EXPRESSION_CHARS: usize = 512;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AngleMode {
@@ -44,6 +46,9 @@ pub fn evaluate(input: &str, mode: AngleMode, ans: f64) -> Result<f64, EvalError
         return Err(EvalError::Empty);
     }
 
+    if trimmed.chars().count() > MAX_EXPRESSION_CHARS {
+        return Err(EvalError::Syntax("Expression is too long".into()));
+    }
     let raw_tokens = tokenize(trimmed)?;
     if raw_tokens.is_empty() {
         return Err(EvalError::Empty);
@@ -68,7 +73,7 @@ pub fn evaluate(input: &str, mode: AngleMode, ans: f64) -> Result<f64, EvalError
 }
 
 fn clean_zero(v: f64) -> f64 {
-    if v.abs() < 1e-14 {
+    if v == 0.0 {
         0.0
     } else {
         v
@@ -88,7 +93,7 @@ pub fn format_number(val: f64) -> String {
     }
 
     if !(1e-7..1e12).contains(&abs) {
-        let sci = format!("{cleaned:.8e}");
+        let sci = format!("{cleaned:.11e}");
         if let Some((mantissa, exp)) = sci.split_once('e') {
             let trimmed_m = mantissa.trim_end_matches('0').trim_end_matches('.');
             return format!("{trimmed_m}e{exp}");
@@ -98,7 +103,7 @@ pub fn format_number(val: f64) -> String {
 
     // Round to 12 significant digits to clear 0.1 + 0.2 = 0.30000000000000004
     let digits = abs.log10().floor() as i32;
-    let decimals = (11 - digits).clamp(0, 10) as usize;
+    let decimals = (11 - digits).clamp(0, 18) as usize;
     let formatted = format!("{cleaned:.decimals$}");
     if formatted.contains('.') {
         formatted
@@ -209,6 +214,9 @@ fn tokenize(input: &str) -> Result<Vec<Token>, EvalError> {
                 let num = raw
                     .parse::<f64>()
                     .map_err(|_| EvalError::Syntax(format!("Invalid number '{raw}'")))?;
+                if !num.is_finite() {
+                    return Err(EvalError::Math("Number exceeds supported range".into()));
+                }
                 tokens.push(Token::Number(num));
             }
             c if c.is_ascii_alphabetic() => {
@@ -284,11 +292,17 @@ impl Parser {
                     self.next();
                     let right = self.parse_term()?;
                     left += right;
+                    if !left.is_finite() {
+                        return Err(EvalError::Math("Result overflow".into()));
+                    }
                 }
                 Token::Minus => {
                     self.next();
                     let right = self.parse_term()?;
                     left -= right;
+                    if !left.is_finite() {
+                        return Err(EvalError::Math("Result overflow".into()));
+                    }
                 }
                 _ => break,
             }
@@ -304,6 +318,9 @@ impl Parser {
                     self.next();
                     let right = self.parse_unary()?;
                     left *= right;
+                    if !left.is_finite() {
+                        return Err(EvalError::Math("Result overflow".into()));
+                    }
                 }
                 Token::Slash => {
                     self.next();
@@ -312,6 +329,9 @@ impl Parser {
                         return Err(EvalError::Math("Cannot divide by zero".into()));
                     }
                     left /= right;
+                    if !left.is_finite() {
+                        return Err(EvalError::Math("Result overflow".into()));
+                    }
                 }
                 _ => break,
             }
@@ -424,17 +444,37 @@ impl Parser {
         }
     }
 
+    // Only snap actual representable multiples of a quarter turn, not every
+    // small trigonometric result. Tiny but nonzero quantities are meaningful.
+    fn exact_quadrant(&self, arg: f64) -> Option<u8> {
+        let unit = if self.mode == AngleMode::Deg {
+            90.0
+        } else {
+            FRAC_PI_2
+        };
+        let turns = (arg / unit).round();
+        if turns.abs() <= 1e6 && arg == turns * unit {
+            Some((turns as i64).rem_euclid(4) as u8)
+        } else {
+            None
+        }
+    }
+
     fn apply_func(&self, name: &str, arg: f64) -> Result<f64, EvalError> {
         let out = match name {
-            "sin" => self.to_radians(arg).sin(),
-            "cos" => self.to_radians(arg).cos(),
-            "tan" => {
-                let rad = self.to_radians(arg);
-                if rad.cos().abs() < 1e-12 {
-                    return Err(EvalError::Math("tan undefined at 90° + k·180°".into()));
-                }
-                rad.tan()
-            }
+            "sin" => self.exact_quadrant(arg).map_or_else(
+                || self.to_radians(arg).sin(),
+                |q| [0.0, 1.0, 0.0, -1.0][q as usize],
+            ),
+            "cos" => self.exact_quadrant(arg).map_or_else(
+                || self.to_radians(arg).cos(),
+                |q| [1.0, 0.0, -1.0, 0.0][q as usize],
+            ),
+            "tan" => match self.exact_quadrant(arg) {
+                Some(1 | 3) => return Err(EvalError::Math("tan undefined at 90° + k·180°".into())),
+                Some(_) => 0.0,
+                None => self.to_radians(arg).tan(),
+            },
             "asin" => {
                 if !(-1.0..=1.0).contains(&arg) {
                     return Err(EvalError::Math("asin domain is [-1, 1]".into()));
@@ -492,7 +532,7 @@ impl Parser {
 }
 
 fn factorial(val: f64) -> Result<f64, EvalError> {
-    if val < 0.0 || (val - val.round()).abs() > 1e-12 {
+    if !val.is_finite() || val < 0.0 || val.fract() != 0.0 {
         return Err(EvalError::Math(
             "Factorial requires non-negative integer".into(),
         ));
@@ -563,5 +603,21 @@ mod tests {
         assert!(evaluate("sqrt(-4)", AngleMode::Deg, 0.0).is_err());
         assert!(evaluate("tan(90)", AngleMode::Deg, 0.0).is_err());
         assert!(evaluate("(-3)!", AngleMode::Deg, 0.0).is_err());
+    }
+    #[test]
+    fn preserves_small_scientific_values_and_near_pole_trig() {
+        let v = evaluate("1.602176634e-19", AngleMode::Deg, 0.0).unwrap();
+        assert_eq!(format_number(v), "1.602176634e-19");
+        assert_eq!(evaluate("sin(1e-16)", AngleMode::Rad, 0.0).unwrap(), 1e-16);
+        assert_eq!(evaluate("cos(90)", AngleMode::Deg, 0.0).unwrap(), 0.0);
+        assert!(evaluate("tan(89.9999999999)", AngleMode::Deg, 0.0).is_ok());
+        assert!(evaluate("tan(pi/2)", AngleMode::Rad, 0.0).is_err());
+        assert!(evaluate("1/(1e999)", AngleMode::Deg, 0.0).is_err());
+        assert!(evaluate("1/(1e308*10)", AngleMode::Deg, 0.0).is_err());
+        assert!(evaluate("(1e-15)!", AngleMode::Deg, 0.0).is_err());
+    }
+    #[test]
+    fn rejects_oversized_expressions() {
+        assert!(evaluate(&"(".repeat(MAX_EXPRESSION_CHARS + 1), AngleMode::Deg, 0.0).is_err());
     }
 }

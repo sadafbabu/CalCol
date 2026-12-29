@@ -1,6 +1,6 @@
 [package]
 name = "calcol"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2021"
 description = "CalCol — Black-themed mobile-first scientific calculator, unit converter, programmer & finance toolkit compiled from Rust to WebAssembly."
 license = "MIT"
@@ -25,6 +25,7 @@ features = [
   "Window",
   "Document",
   "Element",
+  "NodeList",
   "HtmlElement",
   "HtmlInputElement",
   "HtmlSelectElement",

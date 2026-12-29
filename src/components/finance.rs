@@ -85,7 +85,7 @@ pub fn finance_view() -> Html {
             { match *tab {
                 FinanceTab::Loan => {
                     let p = principal.trim().parse::<f64>().unwrap_or(0.0);
-                    let r = apr.trim().parse::<f64>().unwrap_or(0.0);
+                    let r = apr.trim().parse::<f64>().unwrap_or(f64::NAN);
                     let m = months.trim().parse::<u32>().unwrap_or(0);
                     let calc = calculate_loan(p, r, m);
                     html! {

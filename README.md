@@ -1,6 +1,6 @@
 # CalCol
 
-**CalCol** is a monochrome **black · grey · white**, **Casio ClassWiz CW-inspired** scientific calculator and utility suite built with a **Rust frontend compiled to WebAssembly (WASM)**, featuring **live Natural Textbook LaTeX rendering**, exact fraction/surd solving (`S⇔D`), a **zero-scroll `100dvh` mobile-first layout**, and full **offline PWA installability**.
+**CalCol** is a monochrome **black · grey · white**, **Casio ClassWiz CW-inspired** scientific calculator and utility suite built with a **Rust frontend compiled to WebAssembly (WASM)**, featuring **live Natural Textbook LaTeX rendering**, textbook fraction/surd recognition (`S⇔D`), a **zero-scroll `100dvh` mobile-first layout**, and full **offline PWA installability**.
 
 > **Release Channel:** Alpha (`v0.1.0-alpha.3`)
 > **Live Web App & Mobile Install:** https://sadafbabu.github.io/CalCol/
@@ -11,7 +11,7 @@
 
 - **Casio ClassWiz CW Natural Textbook Display (LaTeX + Exact `S⇔D`)**
   - Pure Rust AST-to-LaTeX renderer (`src/engine/latex.rs`) displaying stacked fractions, radicals, exponents, functions, scientific notation, and live `\square` input boxes via KaTeX (cached offline).
-  - Exact symbolic output for rational fractions (`\frac{1}{3}`), `\pi` multiples (`\frac{\pi}{4}`), and surds (`\sin(45^\circ) = \frac{\sqrt{2}}{2}`, `\cos(30^\circ) = \frac{\sqrt{3}}{2}`) with instant **`S⇔D`** exact/decimal switching.
+  - Recognized textbook forms for rational fractions (`\frac{1}{3}`), `\pi` multiples (`\frac{\pi}{4}`), and surds (`\sin(45^\circ) = \frac{\sqrt{2}}{2}`, `\cos(30^\circ) = \frac{\sqrt{3}}{2}`) with instant **`S⇔D`** textbook-form/decimal switching. The form is inferred from a floating-point result, not a general symbolic algebra proof.
   - One-tap **TeX** button to copy real LaTeX output.
 - **Zero-Scroll Casio CW Hardware Ergonomics**
   - 6×3 dual-legend `SHIFT` scientific deck (`a/b`, `√□`, `x²`, `x□`, `S⇔D`, `sin/cos/tan`, `ln/log`, `π`, `e`, `n!`, `M+/M−/MR/MC`) + 5×4 lower keypad (`7–9 DEL AC`, `× ÷ + −`, `×10ˣ Ans EXE`).

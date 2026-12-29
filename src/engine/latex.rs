@@ -1,6 +1,6 @@
 use std::f64::consts::PI;
 
-use crate::engine::parser::format_number;
+use crate::engine::parser::{format_number, MAX_EXPRESSION_CHARS};
 
 #[derive(Clone, Debug, PartialEq)]
 enum LTok {
@@ -23,6 +23,9 @@ pub fn expression_to_latex(input: &str) -> String {
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return "0".into();
+    }
+    if trimmed.chars().count() > MAX_EXPRESSION_CHARS {
+        return r"\text{Expression is too long}".into();
     }
     let tokens = lex(trimmed);
     if tokens.is_empty() {
@@ -471,7 +474,7 @@ pub fn format_exact_latex(val: f64) -> Option<String> {
         return None;
     }
     // Already an exact integer — decimal form is already exact
-    if (val - val.round()).abs() < 1e-11 {
+    if val.fract() == 0.0 {
         return None;
     }
 
@@ -480,14 +483,14 @@ pub fn format_exact_latex(val: f64) -> Option<String> {
     let sign = if neg { "-" } else { "" };
 
     // 1. Clean rational fraction via continued fraction expansion
-    if let Some((num, den)) = approximate_fraction(abs, 1000, 1e-10) {
+    if let Some((num, den)) = approximate_fraction(abs, 1000, 8.0 * f64::EPSILON) {
         if den > 1 {
             return Some(format!(r"{sign}\frac{{{num}}}{{{den}}}"));
         }
     }
 
     // 2. Clean rational multiple of π (e.g. π/4, 3π/2, 2π)
-    if let Some((num, den)) = approximate_fraction(abs / PI, 24, 1e-10) {
+    if let Some((num, den)) = approximate_fraction(abs / PI, 24, 8.0 * f64::EPSILON) {
         if num > 0 && num <= 96 {
             let num_part = if num == 1 {
                 r"\pi".to_string()
@@ -505,7 +508,7 @@ pub fn format_exact_latex(val: f64) -> Option<String> {
     // 3. Clean radical / surd forms: (num * sqrt(radicand)) / den
     for &rad in &[2_u64, 3, 5, 6, 7, 10] {
         let root = (rad as f64).sqrt();
-        if let Some((num, den)) = approximate_fraction(abs / root, 12, 1e-9) {
+        if let Some((num, den)) = approximate_fraction(abs / root, 12, 8.0 * f64::EPSILON) {
             if num > 0 && num <= 48 {
                 let num_part = if num == 1 {
                     format!(r"\sqrt{{{rad}}}")
@@ -548,7 +551,7 @@ fn approximate_fraction(x: f64, max_den: u64, tol: f64) -> Option<(u64, u64)> {
             break;
         }
         let approx = (h2 as f64) / (k2 as f64);
-        if (approx - x).abs() <= tol * x.max(1.0) {
+        if h2 > 0 && (approx - x).abs() <= tol * x {
             return Some((h2, k2));
         }
         h0 = h1;
@@ -610,5 +613,15 @@ mod tests {
 
         let pi_over_4 = evaluate("pi/4", AngleMode::Rad, 0.0).unwrap();
         assert_eq!(format_exact_latex(pi_over_4), Some(r"\frac{\pi}{4}".into()));
+    }
+    #[test]
+    fn does_not_present_nearby_approximate_decimal_as_exact_fraction() {
+        assert_eq!(format_exact_latex(0.3333333333), None);
+        assert_eq!(format_exact_latex(PI - 1e-10), None);
+        assert_eq!(
+            format_decimal_latex(1.602176634e-19),
+            r"1.602176634 \times 10^{-19}"
+        );
+        assert!(expression_to_latex(&"(".repeat(MAX_EXPRESSION_CHARS + 1)).contains("too long"));
     }
 }

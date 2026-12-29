@@ -527,7 +527,7 @@ pub fn calculator_view(props: &CalculatorProps) -> Html {
                                     Callback::from(move |_| cb.emit(()))
                                 }
                             >
-                                { if *exact_mode { "EXACT" } else { "DEC" } }
+                                { if *exact_mode { "FORM" } else { "DEC" } }
                             </button>
                         }
                     </div>

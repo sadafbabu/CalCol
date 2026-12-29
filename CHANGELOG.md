@@ -15,8 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Precache the actual Trunk-generated CSS, JS and WASM at service-worker installation; select a consistent release shell, scope caching to CalCol, and avoid deleting unrelated applications' caches.
 - History/install dialogs return keyboard focus and support Escape and Tab containment. Physical keyboard uses current calculator state rather than mount-time callbacks.
 
+- Scientific calculator preserves tiny nonzero quantities (e.g. elementary charge), treats exact trig quadrants separately, rejects nonfinite intermediate calculations/oversized expressions, and uses conservative textbook-form recognition.
+- Finance uses a numerically stable loan denominator and rejects nonfinite totals; programmer shifts clamp before casting; converters reject nonfinite derived values.
+
 ### Tests
-- Added Node-based regression tests for offline shell installation, app updates, failures and cache isolation.
+- Added focused Rust math edge-case tests and Node-based regression tests for offline shell installation, app updates, failures and cache isolation.
 
 ## [0.1.0-alpha.2] - 2026-12-28
 

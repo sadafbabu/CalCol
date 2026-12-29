@@ -6,10 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>CalCol — Rust WebAssembly Calculator</title>
+    <title>CalCol — ClassWiz Rust WebAssembly Calculator</title>
     <meta
       name="description"
-      content="CalCol is a black-themed, mobile-first scientific calculator, unit converter, programmer, and finance toolkit compiled from Rust to WebAssembly and installable offline."
+      content="CalCol is a monochrome black-grey-white, Casio ClassWiz-inspired scientific calculator with live Natural Textbook LaTeX rendering, exact fraction/surd solver, unit converter, programmer, and finance toolkit compiled from Rust to WebAssembly."
     />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
@@ -28,6 +28,17 @@
       rel="stylesheet"
     />
 
+    <!-- KaTeX for crisp Natural Textbook LaTeX display (cached offline by sw.js) -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+      crossorigin="anonymous"
+    />
+    <script
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+      crossorigin="anonymous"
+    ></script>
+
     <link data-trunk rel="css" href="styles/main.css" />
     <link data-trunk rel="copy-file" href="public/manifest.webmanifest" />
     <link data-trunk rel="copy-file" href="public/sw.js" />
@@ -37,6 +48,30 @@
     <script>
       (function () {
         var deferredPrompt = null;
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        window.__calcolRenderLatex = function (tex, displayMode) {
+          try {
+            if (window.katex && typeof window.katex.renderToString === "function") {
+              return window.katex.renderToString(tex || "0", {
+                displayMode: Boolean(displayMode),
+                throwOnError: false,
+                strict: false,
+                trust: false,
+                output: "htmlAndMathml",
+              });
+            }
+          } catch (_) {}
+          // Clean plain fallback if KaTeX hasn't loaded offline yet
+          return '<span class="latex-fallback">' + escapeHtml(tex || "0") + "</span>";
+        };
 
         window.__calcolIsStandalone = function () {
           return (

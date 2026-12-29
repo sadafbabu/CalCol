@@ -16,6 +16,9 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = window, js_name = __calcolVibrate)]
     fn js_vibrate(ms: u32);
+
+    #[wasm_bindgen(js_namespace = window, js_name = __calcolRenderLatex)]
+    fn js_render_latex(tex: &str, display_mode: bool) -> String;
 }
 
 pub fn is_standalone() -> bool {
@@ -36,6 +39,10 @@ pub fn trigger_install() {
 
 pub fn vibrate_tap() {
     js_vibrate(8);
+}
+
+pub fn render_latex_html(tex: &str, display_mode: bool) -> String {
+    js_render_latex(tex, display_mode)
 }
 
 pub fn is_online() -> bool {

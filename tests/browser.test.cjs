@@ -60,6 +60,21 @@ server.listen(0, '127.0.0.1', async () => {
         assert.ok(rect.nav <= rect.viewport+1, name+' nav clipped');
       }
       await page.getByRole('navigation',{name:'Primary navigation'}).getByRole('button',{name:'Calc',exact:true}).click();
+      // The standard portrait and landscape viewports must expose every
+      // scientific/numeric key without scrolling or hidden touch targets.
+      const geometry = await page.evaluate(() => {
+        const shell = document.querySelector('.primary-column').getBoundingClientRect();
+        return [...document.querySelectorAll('.cw-sci, .cw-key')].map(key => {
+          const r = key.getBoundingClientRect();
+          return {label:key.innerText, height:r.height, top:r.top, bottom:r.bottom, shellTop:shell.top, shellBottom:shell.bottom};
+        });
+      });
+      assert.equal(geometry.length, 38);
+      for (const key of geometry) {
+        assert.ok(key.height >= 43.5, 'short key '+key.label+' at '+w+'x'+h+': '+key.height);
+        assert.ok(key.top >= key.shellTop-1 && key.bottom <= key.shellBottom+1,
+          'calculator key clipped '+key.label+' at '+w+'x'+h);
+      }
       await page.screenshot({path:path.join(shots,'calcol-'+w+'x'+h+'.png')});
       console.log('PASS viewport '+w+'x'+h+' all four modes');
     }

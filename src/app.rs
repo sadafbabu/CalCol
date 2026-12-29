@@ -1,14 +1,19 @@
 use gloo_events::EventListener;
+use wasm_bindgen::JsCast;
+use web_sys::HtmlElement;
 use yew::prelude::*;
 
 use crate::components::calculator::CalculatorView;
 use crate::components::converter::ConverterView;
 use crate::components::finance::FinanceView;
 use crate::components::programmer::ProgrammerView;
-use crate::pwa::{can_install, is_ios, is_online, is_standalone, trigger_install, vibrate_tap};
+use crate::pwa::{
+    can_install, is_ios, is_online, is_standalone, request_update, trigger_install, update_status,
+    vibrate_tap,
+};
 use crate::storage::{load_history, save_history, HistoryEntry};
 
-pub const APP_VERSION: &str = "v0.1.0-alpha.2";
+pub const APP_VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ActiveMode {
@@ -16,17 +21,6 @@ enum ActiveMode {
     Units,
     Prog,
     Finance,
-}
-
-impl ActiveMode {
-    fn label(self) -> &'static str {
-        match self {
-            ActiveMode::Calc => "Calc",
-            ActiveMode::Units => "Units",
-            ActiveMode::Prog => "Prog",
-            ActiveMode::Finance => "Finance",
-        }
-    }
 }
 
 #[function_component(App)]
@@ -39,11 +33,105 @@ pub fn app() -> Html {
     let standalone = use_state(is_standalone);
     let install_ready = use_state(can_install);
     let install_modal_open = use_state(|| false);
+    let update_message = use_state(String::new);
+    let updating = use_state(|| false);
+    let history_trigger = use_node_ref();
+    let history_dialog = use_node_ref();
+    let install_dialog = use_node_ref();
+    let had_dialog = use_mut_ref(|| false);
+
+    {
+        let history_trigger = history_trigger.clone();
+        let history_dialog = history_dialog.clone();
+        let install_dialog = install_dialog.clone();
+        let had_dialog = had_dialog.clone();
+        use_effect_with(
+            (*history_open, *install_modal_open),
+            move |(history, install)| {
+                if *history || *install {
+                    *had_dialog.borrow_mut() = true;
+                    let active = if *install {
+                        &install_dialog
+                    } else {
+                        &history_dialog
+                    };
+                    if let Some(dialog) = active.cast::<HtmlElement>() {
+                        let _ = dialog.focus();
+                    }
+                } else if *had_dialog.borrow() {
+                    *had_dialog.borrow_mut() = false;
+                    if let Some(trigger) = history_trigger.cast::<HtmlElement>() {
+                        let _ = trigger.focus();
+                    }
+                }
+                || ()
+            },
+        );
+    }
+    let on_dialog_key = {
+        let history_open = history_open.clone();
+        let install_modal_open = install_modal_open.clone();
+        Callback::from(move |event: KeyboardEvent| {
+            event.stop_propagation();
+            if event.key() == "Escape" {
+                event.prevent_default();
+                history_open.set(false);
+                install_modal_open.set(false);
+            } else if event.key() == "Tab" {
+                let Some(dialog) = event
+                    .current_target()
+                    .and_then(|target| target.dyn_into::<HtmlElement>().ok())
+                else {
+                    return;
+                };
+                let Ok(items) = dialog.query_selector_all(
+                    "button:not([disabled]), a[href], input:not([disabled]), [tabindex='0']",
+                ) else {
+                    return;
+                };
+                let (Some(first), Some(last)) =
+                    (items.item(0), items.item(items.length().saturating_sub(1)))
+                else {
+                    return;
+                };
+                let (Ok(first), Ok(last)) = (
+                    first.dyn_into::<HtmlElement>(),
+                    last.dyn_into::<HtmlElement>(),
+                ) else {
+                    return;
+                };
+                let active = web_sys::window()
+                    .and_then(|win| win.document())
+                    .and_then(|doc| doc.active_element());
+                let is_dialog = active
+                    .as_ref()
+                    .is_some_and(|el| el == dialog.unchecked_ref::<web_sys::Element>());
+                let is_first = active
+                    .as_ref()
+                    .is_some_and(|el| el == first.unchecked_ref::<web_sys::Element>());
+                let is_last = active
+                    .as_ref()
+                    .is_some_and(|el| el == last.unchecked_ref::<web_sys::Element>());
+                if (event.shift_key() && (is_first || is_dialog))
+                    || (!event.shift_key() && (is_last || is_dialog))
+                {
+                    event.prevent_default();
+                    let _ = if event.shift_key() {
+                        last.focus()
+                    } else {
+                        first.focus()
+                    };
+                }
+            }
+        })
+    };
 
     {
         let online = online.clone();
         let install_ready = install_ready.clone();
         let standalone = standalone.clone();
+        let updating = updating.clone();
+        let update_message = update_message.clone();
         use_effect_with((), move |_| {
             let window = web_sys::window().expect("window available");
             let on_online = {
@@ -68,7 +156,13 @@ pub fn app() -> Html {
                     standalone.set(true);
                 })
             };
+            let on_update = EventListener::new(&window, "calcol:update-status", move |_| {
+                let status = update_status();
+                updating.set(status == "Checking for updates…" || status == "Applying update…");
+                update_message.set(status);
+            });
             move || {
+                drop(on_update);
                 drop(on_online);
                 drop(on_offline);
                 drop(on_install_ready);
@@ -175,69 +269,46 @@ pub fn app() -> Html {
 
     html! {
         <div class="app-root">
-            <header class="top-bar">
-                <div class="brand-cluster">
-                    <span class="brand-mark" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                            <rect x="2" y="2" width="20" height="20" rx="5" stroke="#D4D4DC" stroke-width="1.8" />
-                            <path d="M7.5 9.5H11.5M9.5 7.5V11.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
-                            <path d="M13.5 15.5H17.5M13.5 13H17.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
-                        </svg>
-                    </span>
-                    <div class="brand-text">
-                        <span class="brand-name">{ "CalCol" }</span>
-                        <span class="brand-meta">{ format!("CW · {APP_VERSION}") }</span>
-                    </div>
-                </div>
-
-                <nav class="desktop-nav" aria-label="Calculator modes">
-                    { for [ActiveMode::Calc, ActiveMode::Units, ActiveMode::Prog, ActiveMode::Finance].iter().map(|&m| {
-                        let active = *mode == m;
-                        html! {
-                            <button
-                                type="button"
-                                class={classes!("nav-link", active.then_some("is-active"))}
-                                onclick={switch_mode(m)}
-                            >
-                                { m.label() }
-                            </button>
-                        }
-                    }) }
-                </nav>
-
-                <div class="top-actions">
-                    <button
-                        type="button"
-                        class="icon-action-btn mobile-only"
-                        aria-label="Open calculation history"
-                        onclick={
-                            let history_open = history_open.clone();
-                            Callback::from(move |_| {
-                                vibrate_tap();
-                                history_open.set(true);
-                            })
-                        }
-                    >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="9"/>
-                            <polyline points="12 7 12 12 15.5 14"/>
-                        </svg>
-                    </button>
-
-                    if !*standalone {
+            <header class="top-bar" aria-label="App controls">
+                <div class="top-bar-inner">
+                    <p class="update-status" role="status" aria-live="polite">{ &*update_message }</p>
+                    <div class="top-actions">
                         <button
                             type="button"
-                            class="install-cta"
-                            onclick={on_install_click}
+                            class="icon-action-btn"
+                            ref={history_trigger}
+                            aria-label="Open calculation history"
+                            aria-haspopup="dialog"
+                            title="History"
+                            onclick={
+                                let history_open = history_open.clone();
+                                Callback::from(move |_| {
+                                    vibrate_tap();
+                                    history_open.set(true);
+                                })
+                            }
                         >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M12 3v12"/>
-                                <path d="m7 10 5 5 5-5"/>
-                                <path d="M5 20h14"/>
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1 0 2.7-6.4L3 8.3"/>
+                                <path d="M3 3v5.3h5.3M12 7v5l3.5 2"/>
                             </svg>
-                            <span>{ "Install" }</span>
+                            <span>{ "History" }</span>
                         </button>
-                    }
+                        <button
+                            type="button"
+                            class={classes!("icon-action-btn", "update-button", (*updating).then_some("is-updating"))}
+                            aria-label="Check for app updates and reload"
+                            title="Check for updates and reload"
+                            disabled={*updating}
+                            aria-busy={(*updating).to_string()}
+                            onclick={Callback::from(move |_| { vibrate_tap(); request_update(); })}
+                        >
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 11a8.1 8.1 0 0 0-13.8-5.7L3 8.5"/>
+                                <path d="M3 3.5v5h5M4 13a8.1 8.1 0 0 0 13.8 5.7l3.2-3.2M21 20.5v-5h-5"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -263,32 +334,13 @@ pub fn app() -> Html {
                     } }
                 </div>
 
-                <aside class="desktop-sidebar" aria-label="History and Quick Reference">
-                    <div class="sidebar-card">
-                        <div class="sidebar-head">
-                            <h2 class="section-heading">{ "History" }</h2>
-                            if !history.is_empty() {
-                                <button type="button" class="text-action-btn" onclick={on_clear_history.clone()}>
-                                    { "Clear" }
-                                </button>
-                            }
-                        </div>
-                        <div class="sidebar-scroll">
-                            { render_history_items(&history) }
-                        </div>
-                    </div>
-
-                    <div class="sidebar-card sidebar-footer">
-                        <div class="sidebar-meta-line">{ format!("CalCol {APP_VERSION} · ClassWiz Edition") }</div>
-                        <div class="sidebar-meta-sub">{ "Rust WebAssembly · Natural Textbook LaTeX · Offline PWA" }</div>
-                    </div>
-                </aside>
             </main>
 
             <nav class="bottom-tab-bar" aria-label="Primary navigation">
                 <button
                     type="button"
                     class={classes!("tab-item", (*mode == ActiveMode::Calc).then_some("is-active"))}
+                    aria-pressed={(*mode == ActiveMode::Calc).to_string()}
                     onclick={switch_mode(ActiveMode::Calc)}
                 >
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -307,6 +359,7 @@ pub fn app() -> Html {
                 <button
                     type="button"
                     class={classes!("tab-item", (*mode == ActiveMode::Units).then_some("is-active"))}
+                    aria-pressed={(*mode == ActiveMode::Units).to_string()}
                     onclick={switch_mode(ActiveMode::Units)}
                 >
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -322,6 +375,7 @@ pub fn app() -> Html {
                 <button
                     type="button"
                     class={classes!("tab-item", (*mode == ActiveMode::Prog).then_some("is-active"))}
+                    aria-pressed={(*mode == ActiveMode::Prog).to_string()}
                     onclick={switch_mode(ActiveMode::Prog)}
                 >
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -334,6 +388,7 @@ pub fn app() -> Html {
                 <button
                     type="button"
                     class={classes!("tab-item", (*mode == ActiveMode::Finance).then_some("is-active"))}
+                    aria-pressed={(*mode == ActiveMode::Finance).to_string()}
                     onclick={switch_mode(ActiveMode::Finance)}
                 >
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -357,6 +412,9 @@ pub fn app() -> Html {
                         role="dialog"
                         aria-modal="true"
                         aria-label="Calculation History"
+                        ref={history_dialog}
+                        tabindex="-1"
+                        onkeydown={on_dialog_key.clone()}
                         onclick={Callback::from(|e: MouseEvent| e.stop_propagation())}
                     >
                         <div class="sheet-handle" aria-hidden="true"></div>
@@ -383,6 +441,19 @@ pub fn app() -> Html {
                         <div class="sheet-body">
                             { render_history_items(&history) }
                         </div>
+                        <footer class="history-footer">
+                            <span class="history-version">{ format!("CalCol {APP_VERSION}") }</span>
+                            if !*standalone {
+                                <button type="button" class="text-action-btn" onclick={
+                                    let history_open = history_open.clone();
+                                    let on_install_click = on_install_click.clone();
+                                    Callback::from(move |event: MouseEvent| {
+                                        history_open.set(false);
+                                        on_install_click.emit(event);
+                                    })
+                                }>{ "Install app" }</button>
+                            }
+                        </footer>
                     </div>
                 </div>
             }
@@ -400,6 +471,9 @@ pub fn app() -> Html {
                         role="dialog"
                         aria-modal="true"
                         aria-label="Install CalCol on your device"
+                        ref={install_dialog}
+                        tabindex="-1"
+                        onkeydown={on_dialog_key}
                         onclick={Callback::from(|e: MouseEvent| e.stop_propagation())}
                     >
                         <div class="sheet-handle" aria-hidden="true"></div>
@@ -433,7 +507,7 @@ pub fn app() -> Html {
                                     <li>{ "Confirm to launch CalCol as a standalone offline app." }</li>
                                 </ol>
                             }
-                            <div class="guide-foot">{ format!("CalCol {APP_VERSION} · Works 100% offline once installed") }</div>
+                            <div class="guide-foot">{ format!("CalCol {APP_VERSION} · Ready for offline use after app assets finish caching") }</div>
                         </div>
                     </div>
                 </div>

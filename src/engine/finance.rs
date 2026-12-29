@@ -15,25 +15,35 @@ pub fn calculate_loan(principal: f64, annual_rate_pct: f64, months: u32) -> Opti
     }
 
     let n = months as f64;
-    let monthly_emi = if annual_rate_pct == 0.0 {
+    let r = annual_rate_pct / 12.0 / 100.0;
+    // 1 - (1+r)^(-n) via log1p/expm1 avoids cancellation near zero
+    // and overflow of (1+r)^n for long terms.
+    let monthly_emi = if r == 0.0 {
         principal / n
     } else {
-        let r = annual_rate_pct / 12.0 / 100.0;
-        let factor = (1.0 + r).powf(n);
-        principal * r * factor / (factor - 1.0)
+        let denominator = -(-n * r.ln_1p()).exp_m1();
+        principal * (r / denominator)
     };
-
-    if !monthly_emi.is_finite() {
-        return None;
-    }
-
-    let total_payment = monthly_emi * n;
+    let total_payment = if r == 0.0 { principal } else { monthly_emi * n };
     let total_interest = (total_payment - principal).max(0.0);
     let interest_share_pct = if total_payment > 0.0 {
         (total_interest / total_payment) * 100.0
     } else {
         0.0
     };
+    if ![
+        monthly_emi,
+        total_payment,
+        total_interest,
+        interest_share_pct,
+    ]
+    .iter()
+    .all(|value| value.is_finite())
+        || monthly_emi <= 0.0
+        || total_payment <= 0.0
+    {
+        return None;
+    }
 
     Some(LoanResult {
         monthly_emi,
@@ -67,6 +77,12 @@ pub fn calculate_discount(price: f64, discount_pct: f64, tax_pct: f64) -> Option
     let tax_amount = subtotal * (tax_pct / 100.0);
     let final_price = subtotal + tax_amount;
 
+    if ![savings, subtotal, tax_amount, final_price]
+        .iter()
+        .all(|v| v.is_finite())
+    {
+        return None;
+    }
     Some(DiscountResult {
         savings,
         subtotal,
@@ -90,6 +106,12 @@ pub fn calculate_tip_split(bill: f64, tip_pct: f64, people: u32) -> Option<Split
     let total_bill = bill + tip_amount;
     let per_person = total_bill / (people as f64);
 
+    if ![tip_amount, total_bill, per_person]
+        .iter()
+        .all(|v| v.is_finite())
+    {
+        return None;
+    }
     Some(SplitResult {
         tip_amount,
         total_bill,
@@ -129,5 +151,18 @@ mod tests {
         let r = calculate_tip_split(100.0, 15.0, 4).unwrap();
         assert!((r.total_bill - 115.0).abs() < 1e-6);
         assert!((r.per_person - 28.75).abs() < 1e-6);
+    }
+    #[test]
+    fn long_term_and_tiny_rate_are_numerically_stable() {
+        let long = calculate_loan(100_000.0, 12.0, 100_000).unwrap();
+        assert!((long.monthly_emi - 1_000.0).abs() < 1e-8);
+        let tiny = calculate_loan(10_000.0, 1e-15, 10).unwrap();
+        assert!((tiny.monthly_emi - 1_000.0).abs() < 1e-8);
+    }
+    #[test]
+    fn rejects_nonfinite_derived_totals() {
+        assert!(calculate_loan(f64::MAX, 12.0, 120).is_none());
+        assert!(calculate_discount(f64::MAX, 0.0, 100.0).is_none());
+        assert!(calculate_tip_split(f64::MAX, 100.0, 2).is_none());
     }
 }

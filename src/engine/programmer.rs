@@ -130,16 +130,16 @@ pub fn apply_binary_op(op: BitOp, a: u64, b: u64, width: WordWidth) -> Option<u6
         BitOp::Or => (a & mask) | (b & mask),
         BitOp::Xor => (a & mask) ^ (b & mask),
         BitOp::Shl => {
-            let shift = (b as u32).min(width.bits());
-            if shift >= 64 {
+            let shift = b.min(u64::from(width.bits())) as u32;
+            if shift >= width.bits() {
                 0
             } else {
                 (a & mask).wrapping_shl(shift)
             }
         }
         BitOp::Shr => {
-            let shift = (b as u32).min(width.bits());
-            if shift >= 64 {
+            let shift = b.min(u64::from(width.bits())) as u32;
+            if shift >= width.bits() {
                 0
             } else {
                 (a & mask).wrapping_shr(shift)
@@ -238,5 +238,30 @@ mod tests {
     #[test]
     fn handles_division_by_zero_safely() {
         assert_eq!(apply_binary_op(BitOp::Div, 42, 0, WordWidth::Bits32), None);
+    }
+    #[test]
+    fn shifts_mask_before_cast_and_saturate_at_width() {
+        for width in [
+            WordWidth::Bits8,
+            WordWidth::Bits16,
+            WordWidth::Bits32,
+            WordWidth::Bits64,
+        ] {
+            for count in [u64::from(width.bits()), u64::from(u32::MAX) + 1, u64::MAX] {
+                assert_eq!(apply_binary_op(BitOp::Shl, 1, count, width), Some(0));
+                assert_eq!(
+                    apply_binary_op(BitOp::Shr, width.mask(), count, width),
+                    Some(0)
+                );
+            }
+        }
+        assert_eq!(
+            apply_binary_op(BitOp::Shl, 1, 63, WordWidth::Bits64),
+            Some(1 << 63)
+        );
+        assert_eq!(
+            apply_binary_op(BitOp::Shr, 1 << 63, 63, WordWidth::Bits64),
+            Some(1)
+        );
     }
 }

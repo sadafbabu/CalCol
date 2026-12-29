@@ -314,23 +314,24 @@ pub fn convert(cat: UnitCategory, value: f64, from_id: &str, to_id: &str) -> Opt
     if cat == UnitCategory::Temperature {
         let celsius = match from_id {
             "c" => value,
-            "f" => (value - 32.0) * 5.0 / 9.0,
+            "f" => (value - 32.0) * (5.0 / 9.0),
             "k" => value - 273.15,
             _ => return None,
         };
         let target = match to_id {
             "c" => celsius,
-            "f" => celsius * 9.0 / 5.0 + 32.0,
+            "f" => celsius * (9.0 / 5.0) + 32.0,
             "k" => celsius + 273.15,
             _ => return None,
         };
-        return Some(target);
+        return target.is_finite().then_some(target);
     }
 
     let list = units_for(cat);
     let from = list.iter().find(|u| u.id == from_id)?;
     let to = list.iter().find(|u| u.id == to_id)?;
-    Some((value * from.factor) / to.factor)
+    let result = value * (from.factor / to.factor);
+    result.is_finite().then_some(result)
 }
 
 #[cfg(test)]
@@ -363,5 +364,14 @@ mod tests {
     fn converts_binary_data_units() {
         let gib_to_mib = convert(UnitCategory::Data, 2.0, "gib", "mib").unwrap();
         assert_eq!(format_number(gib_to_mib), "2048");
+    }
+    #[test]
+    fn avoids_intermediate_overflow_and_rejects_nonfinite_results() {
+        assert_eq!(
+            convert(UnitCategory::Length, f64::MAX, "km", "km"),
+            Some(f64::MAX)
+        );
+        assert!(convert(UnitCategory::Length, f64::MAX, "km", "m").is_none());
+        assert!(convert(UnitCategory::Temperature, f64::MAX, "c", "f").is_none());
     }
 }
